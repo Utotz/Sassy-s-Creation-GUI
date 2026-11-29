@@ -1,5 +1,6 @@
 package com.sassyscreation.sassyscreationgui.controllers;
 
+import com.sassyscreation.sassyscreationgui.dao.StandSaleDAO;
 import java.util.ArrayList;
 import java.util.Comparator;
 import com.sassyscreation.sassyscreationgui.dao.ProductDAO;
@@ -45,6 +46,7 @@ public class DashboardController implements Initializable {
     private static final String FXML_PATH = "/com/sassyscreation/sassyscreationgui/";
     private final OrderDAO orderDAO = new OrderDAO();
     private final ProductDAO productDAO = new ProductDAO();
+    private final StandSaleDAO standSaleDAO = new StandSaleDAO();
 
     // ---- sidebar (set by <fx:include fx:id="sidebar"> in DASHBOARD.fxml) ----
     @FXML private SidebarController sidebarController;
@@ -131,34 +133,14 @@ public class DashboardController implements Initializable {
     /** method is "Pickup" or "Delivery". The ids and customer names are placeholders. */
     private record OrderSale(String id, String customer, LocalDate date, int price, String status, String method) { }
 
-    private static final List<StandSale> SAMPLE_STAND_SALES = List.of(
-            new StandSale(LocalDate.of(2026, 5, 3), 150),
-            new StandSale(LocalDate.of(2026, 5, 2), 500),
-            new StandSale(LocalDate.of(2026, 5, 1), 30),
-            new StandSale(LocalDate.of(2026, 4, 29), 30),
-            new StandSale(LocalDate.of(2026, 4, 27), 110),
-            new StandSale(LocalDate.of(2026, 4, 26), 150),
-            new StandSale(LocalDate.of(2026, 4, 26), 80),
-            new StandSale(LocalDate.of(2026, 4, 25), 100),
-            new StandSale(LocalDate.of(2026, 4, 25), 60));
+    private final List<StandSale> standSales = new ArrayList<>();
+    private final List<OrderSale> orderSales = new ArrayList<>();
 
-    private static final List<OrderSale> SAMPLE_ORDERS = List.of(
-            new OrderSale("ORD-001", "Customer A", LocalDate.of(2026, 4, 28), 400, "Cancelled", "Pickup"),
-            new OrderSale("ORD-002", "Customer B", LocalDate.of(2026, 4, 29), 100, "Pending", "Pickup"),
-            new OrderSale("ORD-003", "Customer C", LocalDate.of(2026, 4, 30), 110, "Pending", "Delivery"),
-            new OrderSale("ORD-004", "Customer D", LocalDate.of(2026, 5, 1), 350, "Pending", "Pickup"),
-            new OrderSale("ORD-005", "Customer E", LocalDate.of(2026, 4, 28), 40, "Done", "Pickup"),
-            new OrderSale("ORD-006", "Customer F", LocalDate.of(2026, 5, 10), 1000, "Pending", "Pickup"));
-
-
-
-    /** The sample data is from late April / early May 2026, so "today" is fixed there for now. */
-    private static final LocalDate DEMO_TODAY = LocalDate.of(2026, 5, 3);
-
-    /** TODO: when the real database is connected, return LocalDate.now() here. */
     private LocalDate today() {
-        return DEMO_TODAY;
+        return LocalDate.now();
     }
+
+
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -192,7 +174,7 @@ public class DashboardController implements Initializable {
      */
     private void loadDashboardData(String year) {
 
-
+        loadRevenueData();
         loadPendingCounts();
         loadProductCard();
         lblOrdersYear.setText("Year " + year);
@@ -247,6 +229,27 @@ public class DashboardController implements Initializable {
         }
     }
 
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR LOADING REVENUE DATA (CARDS AND WEEKLY CHART)
+    //  Stand sales count on sale_date, orders on schedule_date.
+    //  Amounts are whole pesos (centavos are dropped).
+    // =====================================================================
+    private void loadRevenueData() {
+        standSales.clear();
+        orderSales.clear();
+        try {
+            for (com.sassyscreation.sassyscreationgui.model.StandSale s : standSaleDAO.getAllSales()) {
+                standSales.add(new StandSale(s.getSaleDate(), s.getTotal().intValue()));
+            }
+            for (Order o : orderDAO.getAllOrders()) {
+                orderSales.add(new OrderSale(String.valueOf(o.getOrderId()), o.getCustomerName(),
+                        o.getScheduleDate(), o.getTotal().intValue(), o.getStatus(), o.getArrangement()));
+            }
+        } catch (SQLException e) {
+            System.err.println("Could not load revenue: " + e.getMessage());
+        }
+    }
+
     private int parseYear(String year) {
         try {
             return Integer.parseInt(year.trim());
@@ -264,7 +267,7 @@ public class DashboardController implements Initializable {
     }
 
     private boolean countsAsOrderRevenue(OrderSale order) {
-        return !"Cancelled".equalsIgnoreCase(order.status());   // cancelled orders earn nothing
+        return "Done".equals(order.status());   // only finished orders earn money
     }
 
     // =====================================================================
@@ -275,7 +278,7 @@ public class DashboardController implements Initializable {
     private void loadMonthlyCards(YearMonth month) {
         int standTotal = 0;
         int standCount = 0;
-        for (StandSale s : SAMPLE_STAND_SALES) {
+        for (StandSale s : standSales) {
             if (YearMonth.from(s.date()).equals(month)) {
                 standTotal += s.total();
                 standCount++;
@@ -284,7 +287,7 @@ public class DashboardController implements Initializable {
 
         int orderTotal = 0;
         int orderCount = 0;
-        for (OrderSale o : SAMPLE_ORDERS) {
+        for (OrderSale o : orderSales) {
             if (YearMonth.from(o.date()).equals(month) && countsAsOrderRevenue(o)) {
                 orderTotal += o.price();
                 orderCount++;
@@ -430,13 +433,13 @@ public class DashboardController implements Initializable {
         int[] stand = new int[7];
         int[] orders = new int[7];
 
-        for (StandSale s : SAMPLE_STAND_SALES) {
+        for (StandSale s : standSales) {
             long day = ChronoUnit.DAYS.between(weekStart, s.date());
             if (day >= 0 && day < 7) {
                 stand[(int) day] += s.total();
             }
         }
-        for (OrderSale o : SAMPLE_ORDERS) {
+        for (OrderSale o : orderSales) {
             long day = ChronoUnit.DAYS.between(weekStart, o.date());
             if (day >= 0 && day < 7 && countsAsOrderRevenue(o)) {
                 orders[(int) day] += o.price();
