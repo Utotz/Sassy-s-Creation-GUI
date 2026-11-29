@@ -23,6 +23,8 @@ public class OrderDAOTest {
             }
 
             System.out.println("Status summary: " + dao.getStatusSummary());
+            System.out.println("Summary 2026: " + dao.getStatusSummary(2026));
+            System.out.println("Summary 2025: " + dao.getStatusSummary(2025));
 
             List<Order> completed = dao.getCompletedOrders();
             System.out.println("Completed orders: " + completed.size());

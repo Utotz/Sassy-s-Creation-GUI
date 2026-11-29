@@ -2,7 +2,7 @@ package com.sassyscreation.sassyscreationgui.dao;
 
 import com.sassyscreation.sassyscreationgui.db.DBConnection;
 import com.sassyscreation.sassyscreationgui.model.Order;
-
+import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -116,6 +116,34 @@ public class OrderDAO {
         }
         return summary;
     }   // getStatusSummary ends here
+
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR THE STATUS SUMMARY OF ONE YEAR
+    //  Counts orders by status, using schedule_date. READ-ONLY.
+    // =====================================================================
+
+    public Map<String, Integer> getStatusSummary(int year) throws SQLException {
+        String sql = "SELECT status, COUNT(*) AS total FROM orders "
+                + "WHERE schedule_date >= ? AND schedule_date < ? "
+                + "GROUP BY status";
+        Map<String, Integer> summary = new LinkedHashMap<>();
+        summary.put("Pending", 0);
+        summary.put("Done", 0);
+        summary.put("Cancelled", 0);
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setDate(1, java.sql.Date.valueOf(LocalDate.of(year, 1, 1)));
+            ps.setDate(2, java.sql.Date.valueOf(LocalDate.of(year + 1, 1, 1)));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    summary.put(rs.getString("status"), rs.getInt("total"));
+                }
+            }
+        }
+        return summary;
+    }   // getStatusSummary(year) ends here
 
     // =====================================================================
     //  LOGIC: TURN ONE DATABASE ROW INTO AN Order OBJECT

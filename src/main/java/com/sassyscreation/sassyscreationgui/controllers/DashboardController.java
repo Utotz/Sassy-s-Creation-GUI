@@ -18,6 +18,8 @@ import javafx.scene.shape.Arc;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
+import com.sassyscreation.sassyscreationgui.dao.OrderDAO;
+import java.sql.SQLException;
 
 import java.net.URL;
 import java.time.DayOfWeek;
@@ -37,6 +39,7 @@ public class DashboardController implements Initializable {
 
     /** Folder (inside resources) where all the FXML files live. */
     private static final String FXML_PATH = "/com/sassyscreation/sassyscreationgui/";
+    private final OrderDAO orderDAO = new OrderDAO();
 
     // ---- sidebar (set by <fx:include fx:id="sidebar"> in DASHBOARD.fxml) ----
     @FXML private SidebarController sidebarController;
@@ -213,11 +216,25 @@ public class DashboardController implements Initializable {
         weekStart = maxWeekStart;
         renderWeek();
 
-        // Orders by status
-        renderStatusGauge(pendingOrders, doneOrders, cancelledOrders);
+        // Orders by status (from the database)
+        loadStatusGauge(parseYear(year));
 
         // Low stock list
         loadLowStock();
+    }
+
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR LOADING THE ORDERS BY STATUS GAUGE
+    //  Asks OrderDAO for the counts of one year, then draws them.
+    // =====================================================================
+    private void loadStatusGauge(int year) {
+        try {
+            Map<String, Integer> summary = orderDAO.getStatusSummary(year);
+            renderStatusGauge(summary.get("Pending"), summary.get("Done"), summary.get("Cancelled"));
+        } catch (SQLException e) {
+            System.err.println("Could not load order status: " + e.getMessage());
+            renderStatusGauge(0, 0, 0);
+        }
     }
 
     private int parseYear(String year) {
