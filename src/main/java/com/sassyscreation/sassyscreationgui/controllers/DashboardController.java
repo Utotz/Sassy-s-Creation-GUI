@@ -359,7 +359,7 @@ public class DashboardController implements Initializable {
                     return;
                 }
                 int stock = (item instanceof Number n) ? n.intValue() : 0;
-                Label badge = new Label(stock <= 0 ? "0 \u00B7 Out of stock" : stock + " left");
+                Label badge = new Label(String.valueOf(stock));
                 badge.getStyleClass().add("badge-low");
                 setText(null);
                 setGraphic(badge);
