@@ -1,5 +1,6 @@
 package com.sassyscreation.sassyscreationgui.controllers;
 
+import com.sassyscreation.sassyscreationgui.model.Order;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -195,16 +196,9 @@ public class DashboardController implements Initializable {
      * Replace the values below with real database queries for the chosen year.
      */
     private void loadDashboardData(String year) {
-        int totalOrders = 6;
-        int pendingOrders = 4;
-        int doneOrders = 1;
-        int cancelledOrders = 1;
 
-        lblOrders.setText(String.valueOf(totalOrders));
-        lblProducts.setText("44");
-        sidebarController.setOrdersBadge(pendingOrders);
-        loadReminder();
-        updateReminderCount(pendingOrders);
+
+        loadPendingCounts();
         lblOrdersYear.setText("Year " + year);
 
         // The monthly cards and the weekly chart follow the selected year:
@@ -301,20 +295,30 @@ public class DashboardController implements Initializable {
     }
 
     /** Fills "Orders for pickup" and "Orders for delivery" from the pending orders. */
-    private void loadReminder() {
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR THE PENDING COUNTS (BADGE AND REMINDER)
+    //  Counts all Pending orders, any year. "Meetup" shows in the Delivery tile.
+    // =====================================================================
+    private void loadPendingCounts() {
         int pickup = 0;
-        int delivery = 0;
-        for (OrderSale o : SAMPLE_ORDERS) {
-            if ("Pending".equalsIgnoreCase(o.status())) {
-                if ("Delivery".equalsIgnoreCase(o.method())) {
-                    delivery++;
-                } else {
-                    pickup++;
+        int meetup = 0;
+        try {
+            for (Order o : orderDAO.getAllOrders()) {
+                if ("Pending".equals(o.getStatus())) {
+                    if ("Meetup".equals(o.getArrangement())) {
+                        meetup++;
+                    } else {
+                        pickup++;
+                    }
                 }
             }
+        } catch (SQLException e) {
+            System.err.println("Could not load pending orders: " + e.getMessage());
         }
         lblPickupCount.setText(String.valueOf(pickup));
-        lblDeliveryCount.setText(String.valueOf(delivery));
+        lblDeliveryCount.setText(String.valueOf(meetup));
+        sidebarController.setOrdersBadge(pickup + meetup);
+        updateReminderCount(pickup + meetup);
     }
 
     // =====================================================================
