@@ -2,7 +2,6 @@
 
 <?import java.lang.String?>
 <?import java.net.URL?>
-<?import java.util.HashMap?>
 <?import javafx.collections.FXCollections?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.chart.BarChart?>
@@ -165,7 +164,6 @@
                                                 <Label styleClass="icon-box, icon-box-sm, icon-pink"><graphic><Region styleClass="ico, ico-cart" /></graphic></Label>
                                              </children></HBox>
                                              <Label fx:id="lblOrders" styleClass="stat-value" text="6" />
-                                             <Label styleClass="stat-note" text="4 pending" wrapText="true" />
                                           </children>
                                        </VBox>
                                        <VBox minWidth="0.0" minHeight="150.0" prefHeight="150.0" prefWidth="100.0" spacing="4.0" styleClass="card" style="-fx-effect: dropshadow(gaussian, rgba(150, 40, 90, 0.24), 22, 0.12, 0, 9);" HBox.hgrow="ALWAYS">
@@ -176,7 +174,6 @@
                                                 <Label styleClass="icon-box, icon-box-sm, icon-blue"><graphic><Region styleClass="ico, ico-box" /></graphic></Label>
                                              </children></HBox>
                                              <Label fx:id="lblProducts" styleClass="stat-value" text="44" />
-                                             <Label styleClass="stat-note" text="3 out of stock" wrapText="true" />
                                           </children>
                                        </VBox>
                                        <VBox minWidth="0.0" minHeight="150.0" prefHeight="150.0" prefWidth="100.0" spacing="4.0" styleClass="card" style="-fx-effect: dropshadow(gaussian, rgba(150, 40, 90, 0.24), 22, 0.12, 0, 9);" HBox.hgrow="ALWAYS">
@@ -187,7 +184,6 @@
                                                 <Label styleClass="icon-box, icon-box-sm, icon-gold"><graphic><Region styleClass="ico, ico-trend" /></graphic></Label>
                                              </children></HBox>
                                              <Label fx:id="lblRevenue" styleClass="stat-value" text="₱680.00" />
-                                             <Label fx:id="lblRevenueNote" styleClass="stat-note" text="3 stand sales in May 2026" wrapText="true" />
                                           </children>
                                        </VBox>
                                        <VBox minWidth="0.0" minHeight="150.0" prefHeight="150.0" prefWidth="100.0" spacing="4.0" styleClass="card" style="-fx-effect: dropshadow(gaussian, rgba(150, 40, 90, 0.24), 22, 0.12, 0, 9);" HBox.hgrow="ALWAYS">
@@ -198,7 +194,6 @@
                                                 <Label styleClass="icon-box, icon-box-sm, icon-red"><graphic><Region styleClass="ico, ico-cart" /></graphic></Label>
                                              </children></HBox>
                                              <Label fx:id="lblOrdersMonth" styleClass="stat-value" text="₱1,350.00" />
-                                             <Label fx:id="lblOrdersNote" styleClass="stat-note" text="2 orders in May 2026" wrapText="true" />
                                           </children>
                                        </VBox>
                                     </children></HBox>
@@ -329,11 +324,6 @@
                                                    <children>
                                                       <TableView fx:id="tvLowStock" fixedCellSize="44.0" focusTraversable="false" minHeight="176.0" prefHeight="176.0" styleClass="low-table" VBox.vgrow="ALWAYS">
                                                          <placeholder><Label text="No low stock items" /></placeholder>
-                                                         <items><FXCollections fx:factory="observableArrayList">
-                                                            <HashMap Category="Keychain" Name="Customized Keychain"><stock><Label styleClass="badge-low" text="0 · Out of stock" /></stock></HashMap>
-                                                            <HashMap Category="Crochet" Name="Swimwear - Customize"><stock><Label styleClass="badge-low" text="0 · Out of stock" /></stock></HashMap>
-                                                            <HashMap Category="Crochet" Name="Hat - Customize"><stock><Label styleClass="badge-low" text="0 · Out of stock" /></stock></HashMap>
-                                                         </FXCollections></items>
                                                          <columns>
                                                             <TableColumn fx:id="colLowName" prefWidth="170.0" text="Product"><cellValueFactory><MapValueFactory key="Name" /></cellValueFactory></TableColumn>
                                                             <TableColumn fx:id="colLowCat" prefWidth="90.0" text="Category"><cellValueFactory><MapValueFactory key="Category" /></cellValueFactory></TableColumn>

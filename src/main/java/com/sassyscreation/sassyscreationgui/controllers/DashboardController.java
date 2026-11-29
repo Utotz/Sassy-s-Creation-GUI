@@ -1,5 +1,8 @@
 package com.sassyscreation.sassyscreationgui.controllers;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import com.sassyscreation.sassyscreationgui.dao.ProductDAO;
 import com.sassyscreation.sassyscreationgui.model.Order;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
@@ -41,6 +44,7 @@ public class DashboardController implements Initializable {
     /** Folder (inside resources) where all the FXML files live. */
     private static final String FXML_PATH = "/com/sassyscreation/sassyscreationgui/";
     private final OrderDAO orderDAO = new OrderDAO();
+    private final ProductDAO productDAO = new ProductDAO();
 
     // ---- sidebar (set by <fx:include fx:id="sidebar"> in DASHBOARD.fxml) ----
     @FXML private SidebarController sidebarController;
@@ -56,9 +60,7 @@ public class DashboardController implements Initializable {
     @FXML private Label lblOrders;
     @FXML private Label lblProducts;
     @FXML private Label lblRevenue;        // Stand Revenue (Monthly)
-    @FXML private Label lblRevenueNote;
     @FXML private Label lblOrdersMonth;    // Orders (Monthly)
-    @FXML private Label lblOrdersNote;
 
     // ---- weekly revenue chart + week navigation ----
     @FXML private BarChart<String, Number> revenueChart;   // plain chart, hidden
@@ -148,14 +150,7 @@ public class DashboardController implements Initializable {
             new OrderSale("ORD-005", "Customer E", LocalDate.of(2026, 4, 28), 40, "Done", "Pickup"),
             new OrderSale("ORD-006", "Customer F", LocalDate.of(2026, 5, 10), 1000, "Pending", "Pickup"));
 
-    /**
-     * TEMPORARY: products used by the "Low stock warnings" card AND the "Low stock items" dialog.
-     * Replace with a database query for ALL products (the dialog filters them by its threshold).
-     */
-    private static final List<LowStockController.StockItem> SAMPLE_PRODUCTS = List.of(
-            new LowStockController.StockItem("Sunflower - Fuzzy Wire", "Flowers", 6),
-            new LowStockController.StockItem("Baby Mushroom Keychain", "Keychains", 8),
-            new LowStockController.StockItem("Gypsophila", "Flowers", 12));
+
 
     /** The sample data is from late April / early May 2026, so "today" is fixed there for now. */
     private static final LocalDate DEMO_TODAY = LocalDate.of(2026, 5, 3);
@@ -199,6 +194,7 @@ public class DashboardController implements Initializable {
 
 
         loadPendingCounts();
+        loadProductCard();
         lblOrdersYear.setText("Year " + year);
 
         // The monthly cards and the weekly chart follow the selected year:
@@ -218,6 +214,23 @@ public class DashboardController implements Initializable {
     }
 
     // =====================================================================
+    //  LOGIC RESPONSIBLE FOR THE PRODUCTS LISTED CARD
+    //  Counts active products, and those with no stock left.
+    // =====================================================================
+    private void loadProductCard() {
+        try {
+            int listed = 0;
+            for (com.sassyscreation.sassyscreationgui.model.Product p : productDAO.getAllProducts()) {
+                listed++;
+            }
+            lblProducts.setText(String.valueOf(listed));
+        } catch (SQLException e) {
+            System.err.println("Could not load products: " + e.getMessage());
+            lblProducts.setText("-");
+        }
+    }
+
+    // =====================================================================
     //  LOGIC RESPONSIBLE FOR LOADING THE ORDERS BY STATUS GAUGE
     //  Asks OrderDAO for the counts of one year, then draws them.
     // =====================================================================
@@ -225,9 +238,12 @@ public class DashboardController implements Initializable {
         try {
             Map<String, Integer> summary = orderDAO.getStatusSummary(year);
             renderStatusGauge(summary.get("Pending"), summary.get("Done"), summary.get("Cancelled"));
+            int total = summary.get("Pending") + summary.get("Done") + summary.get("Cancelled");
+            lblOrders.setText(String.valueOf(total));
         } catch (SQLException e) {
             System.err.println("Could not load order status: " + e.getMessage());
             renderStatusGauge(0, 0, 0);
+            lblOrders.setText("-");
         }
     }
 
@@ -277,9 +293,7 @@ public class DashboardController implements Initializable {
 
         String monthName = month.format(MONTH_FMT);
         lblRevenue.setText(money(standTotal));
-        lblRevenueNote.setText(standCount + (standCount == 1 ? " stand sale" : " stand sales") + " in " + monthName);
         lblOrdersMonth.setText(money(orderTotal));
-        lblOrdersNote.setText(orderCount + (orderCount == 1 ? " order" : " orders") + " in " + monthName);
     }
 
     // =====================================================================
@@ -353,18 +367,36 @@ public class DashboardController implements Initializable {
         });
     }
 
-    /**
-     * Fills the dashboard card from the product list.
-     * TEMPORARY: replace SAMPLE_PRODUCTS with a database query.
-     */
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR LOW STOCK (CARD AND "VIEW ALL" POPUP)
+    //  Reads active products. The card shows those with stock of 5 or less.
+    // =====================================================================
+    private static final int LOW_STOCK_LIMIT = 5;
+
+    private List<LowStockController.StockItem> readStockItems() {
+        List<LowStockController.StockItem> items = new ArrayList<>();
+        try {
+            for (com.sassyscreation.sassyscreationgui.model.Product p : productDAO.getAllProducts()) {
+                items.add(new LowStockController.StockItem(p.getName(), p.getCategory(), p.getStockQuantity()));
+            }
+        } catch (SQLException e) {
+            System.err.println("Could not load stock: " + e.getMessage());
+        }
+        items.sort(Comparator.comparingInt(i -> i.stock));
+        return items;
+    }
+
     private void loadLowStock() {
         if (tvLowStock == null) {
             return;
         }
-        tvLowStock.setItems(FXCollections.observableArrayList(
-                SAMPLE_PRODUCTS.stream()
-                        .map(p -> lowStockItem(p.name, p.category, p.stock))
-                        .toList()));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (LowStockController.StockItem item : readStockItems()) {
+            if (item.stock <= LOW_STOCK_LIMIT) {
+                rows.add(lowStockItem(item.name, item.category, item.stock));
+            }
+        }
+        tvLowStock.setItems(FXCollections.observableArrayList(rows));
     }
 
     private Map<String, Object> lowStockItem(String name, String category, int stock) {
@@ -546,7 +578,7 @@ public class DashboardController implements Initializable {
     /** Opens the borderless "Low stock items" dialog (blurred background, same style as About). */
     @FXML
     private void handleOpenLowStock() {
-        boolean openInventory = LowStockController.show(currentStage(), SAMPLE_PRODUCTS);
+        boolean openInventory = LowStockController.show(currentStage(), readStockItems());
         if (openInventory) {
             goInventory();
         }
