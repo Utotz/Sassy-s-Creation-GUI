@@ -440,7 +440,12 @@ public class OrdersController implements Initializable {
             return;
         }
 
-        // TODO: in ONE transaction, delete the order from the database and restore the stock
+        try {
+            orderDAO.deleteOrder((Integer) o.get("id"));
+        } catch (SQLException e) {
+            showError("Could not delete the order", rootCause(e));
+            return;
+        }
         allOrders.remove(o);
         refreshCards();
         updateSummary();

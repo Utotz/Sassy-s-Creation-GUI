@@ -222,6 +222,65 @@ public class OrderDAO {
         }
     }   // insertOrder ends here
 
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR DELETING AN ORDER AND GIVING THE STOCK BACK (TRANSACTION)
+    //  Mirror of insertOrder: ONE connection, autocommit off, all-or-nothing.
+    //    1. SELECT product_id, quantity, status, is_customizable for this order (no row = error)
+    //    2. regular product and status not Cancelled: stock + quantity
+    //       (customizable never took stock; a Cancelled order has none to give back)
+    //    3. DELETE FROM orders WHERE order_id = ?
+    //    4. commit() - or rollback() on any SQLException
+    // =====================================================================
+
+    public void deleteOrder(int orderId) throws SQLException {
+        String findSql = "SELECT o.product_id, o.quantity, o.status, p.is_customizable "
+                + "FROM orders o JOIN products p ON p.product_id = o.product_id "
+                + "WHERE o.order_id = ?";
+        String restoreSql = "UPDATE products SET stock_quantity = stock_quantity + ? "
+                + "WHERE product_id = ?";
+        String deleteSql = "DELETE FROM orders WHERE order_id = ?";
+
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);          // start the transaction
+            try {
+                int productId;
+                int quantity;
+                boolean givesStockBack;
+                try (PreparedStatement ps = conn.prepareStatement(findSql)) {
+                    ps.setInt(1, orderId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Order not found. It may already have been deleted.");
+                        }
+                        productId = rs.getInt("product_id");
+                        quantity = rs.getInt("quantity");
+                        givesStockBack = !rs.getBoolean("is_customizable")
+                                && !"Cancelled".equals(rs.getString("status"));
+                    }
+                }
+
+                if (givesStockBack) {
+                    try (PreparedStatement ps = conn.prepareStatement(restoreSql)) {
+                        ps.setInt(1, quantity);
+                        ps.setInt(2, productId);
+                        ps.executeUpdate();
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(deleteSql)) {
+                    ps.setInt(1, orderId);
+                    if (ps.executeUpdate() == 0) {
+                        throw new SQLException("Order not found. It may already have been deleted.");
+                    }
+                }
+
+                conn.commit();                  // stock and order row change together
+            } catch (SQLException e) {
+                conn.rollback();                // nothing changes if anything failed
+                throw e;
+            }
+        }
+    }   // deleteOrder ends here
 
     // =====================================================================
     //  LOGIC: TURN ONE DATABASE ROW INTO AN Order OBJECT
