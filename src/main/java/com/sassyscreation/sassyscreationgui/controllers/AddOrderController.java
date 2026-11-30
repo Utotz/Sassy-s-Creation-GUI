@@ -21,9 +21,10 @@ import java.math.BigDecimal;
 import java.net.URL;
 import java.time.LocalDate;
 import java.util.List;
-import com.sassyscreation.sassyscreationgui.dao.ProductDAO;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import com.sassyscreation.sassyscreationgui.dao.ProductDAO;
+import com.sassyscreation.sassyscreationgui.dao.OrderDAO;
 
 public class AddOrderController {
 
@@ -36,6 +37,8 @@ public class AddOrderController {
     private static final int QTY_MIN = 1;
     private static final int QTY_MAX = 999;
     private static final ProductDAO productDAO = new ProductDAO();
+    private static final OrderDAO orderDAO = new OrderDAO();
+
 
     // ---- Sidebar (set by <fx:include fx:id="sidebar"> in ADDORDER.fxml) ----
     @FXML private SidebarController sidebarController;
@@ -137,12 +140,17 @@ public class AddOrderController {
     }
 
     private void onProductSelected(Product p) {
+        spOrderQty.setDisable(false);
         if (p == null) {
             lblStockNote.setText(STOCK_NOTE_DEFAULT);
             return;
         }
         tfPrice.setText(p.getPrice().toPlainString());
-        lblStockNote.setText("In stock: " + p.getStock() + "  \u2022  " + STOCK_NOTE_DEFAULT);
+        if (p.isCustomizable()) {
+            lblStockNote.setText("Made to order  \u2022  stock is not deducted");
+        } else {
+            lblStockNote.setText("In stock: " + p.getStock() + "  \u2022  " + STOCK_NOTE_DEFAULT);
+        }
     }
 
     /** Parses whatever is typed in the spinner, clamps it, and writes it back. */
@@ -187,7 +195,7 @@ public class AddOrderController {
             spOrderQty.requestFocus();
             return;
         }
-        if (qty > product.getStock()) {
+        if (!product.isCustomizable() && !"Cancelled".equals(status) && qty > product.getStock()) {
             warn("Not enough stock. Available: " + product.getStock());
             spOrderQty.requestFocus();
             return;
@@ -225,9 +233,12 @@ public class AddOrderController {
 
         String arrangement = tbMeetup.isSelected() ? "Meetup" : "Pickup";
 
-        // TODO: persist the order and deduct stock in ONE transaction, e.g.
-        // orderDao.save(customer, product.getId(), color, qty, price, date, arrangement, status);
-        // inventoryDao.deductStock(product.getId(), qty);
+        try {
+            orderDAO.insertOrder(customer, product.getId(), color, qty, price, arrangement, date,  status);
+        } catch (SQLException e) {
+            error("Could not save the order:\n" + e.getMessage());
+            return;
+        }
 
         success("Order saved", "The order for " + customer + " was saved successfully.");
         goOrders();

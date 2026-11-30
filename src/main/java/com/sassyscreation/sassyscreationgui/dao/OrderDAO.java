@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.sql.Statement;
 
 public class OrderDAO {
 
@@ -144,6 +145,83 @@ public class OrderDAO {
         }
         return summary;
     }   // getStatusSummary(year) ends here
+
+
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR ADDING AN ORDER (TRANSACTION)
+    //  ONE connection, autocommit off, all-or-nothing (same pattern as insertSale):
+    //    1. SELECT is_customizable for an active product (no row = error)
+    //    2. regular product: quantity is forced to 1 and stock is deducted by 1,
+    //       unless the order is created as Cancelled; 0 rows updated = out of stock
+    //       customizable product: quantity is kept, stock is NOT touched
+    //    3. INSERT INTO orders
+    //    4. commit() - or rollback() on any SQLException
+    // =====================================================================
+
+    public int insertOrder(String customerName, int productId, String color, int quantity,
+                           BigDecimal unitPrice, String arrangement, LocalDate scheduleDate,
+                           String status) throws SQLException {
+        String findSql = "SELECT is_customizable FROM products WHERE product_id = ? AND is_active = 1";
+        String deductSql = "UPDATE products SET stock_quantity = stock_quantity - ? "
+                + "WHERE product_id = ? AND stock_quantity >= ?";
+        String insertSql = "INSERT INTO orders (customer_name, product_id, color, quantity, "
+                + "unit_price, arrangement, schedule_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);          // start the transaction
+            try {
+                boolean customizable;
+                try (PreparedStatement ps = conn.prepareStatement(findSql)) {
+                    ps.setInt(1, productId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Product not found or no longer available.");
+                        }
+                        customizable = rs.getBoolean("is_customizable");
+                    }
+                }
+
+                if (quantity < 1) {
+                    throw new SQLException("Quantity must be at least 1.");
+                }
+                if (!customizable && !"Cancelled".equals(status)) {
+                    try (PreparedStatement ps = conn.prepareStatement(deductSql)) {
+                        ps.setInt(1, quantity);
+                        ps.setInt(2, productId);
+                        ps.setInt(3, quantity);
+                        if (ps.executeUpdate() == 0) {
+                            throw new SQLException("Not enough stock for this order.");
+                        }
+                    }
+                }
+                int finalQuantity = quantity;
+
+                int newOrderId;
+                try (PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setString(1, customerName);
+                    ps.setInt(2, productId);
+                    ps.setString(3, color);
+                    ps.setInt(4, finalQuantity);
+                    ps.setBigDecimal(5, unitPrice);
+                    ps.setString(6, arrangement);
+                    ps.setDate(7, java.sql.Date.valueOf(scheduleDate));
+                    ps.setString(8, status);
+                    ps.executeUpdate();
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        keys.next();
+                        newOrderId = keys.getInt(1);
+                    }
+                }
+
+                conn.commit();                  // stock change and order row become permanent together
+                return newOrderId;
+            } catch (SQLException e) {
+                conn.rollback();                // undo the stock change if anything failed
+                throw e;
+            }
+        }
+    }   // insertOrder ends here
+
 
     // =====================================================================
     //  LOGIC: TURN ONE DATABASE ROW INTO AN Order OBJECT
