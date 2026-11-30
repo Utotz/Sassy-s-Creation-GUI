@@ -21,6 +21,9 @@ import java.math.BigDecimal;
 import java.net.URL;
 import java.time.LocalDate;
 import java.util.List;
+import com.sassyscreation.sassyscreationgui.dao.ProductDAO;
+import java.sql.SQLException;
+import java.util.ArrayList;
 
 public class AddOrderController {
 
@@ -32,6 +35,7 @@ public class AddOrderController {
 
     private static final int QTY_MIN = 1;
     private static final int QTY_MAX = 999;
+    private static final ProductDAO productDAO = new ProductDAO();
 
     // ---- Sidebar (set by <fx:include fx:id="sidebar"> in ADDORDER.fxml) ----
     @FXML private SidebarController sidebarController;
@@ -62,18 +66,21 @@ public class AddOrderController {
         private final String name;
         private final BigDecimal price;
         private final int stock;
+        private final boolean customizable;
 
-        public Product(int id, String name, BigDecimal price, int stock) {
+        public Product(int id, String name, BigDecimal price, int stock, boolean customizable) {
             this.id = id;
             this.name = name;
             this.price = price;
             this.stock = stock;
+            this.customizable = customizable;
         }
 
         public int getId() { return id; }
         public String getName() { return name; }
         public BigDecimal getPrice() { return price; }
         public int getStock() { return stock; }
+        public boolean isCustomizable() { return customizable; }
 
         @Override
         public String toString() { return name; }
@@ -117,11 +124,16 @@ public class AddOrderController {
     }
 
     private List<Product> loadProducts() {
-        // TEMPORARY sample data - replace with a real database / DAO call
-        return List.of(
-                new Product(1, "Customized Keychain", new BigDecimal("80.00"), 10),
-                new Product(2, "Hat - Customize", new BigDecimal("350.00"), 5),
-                new Product(3, "Flower Bouquet", new BigDecimal("500.00"), 3));
+        List<Product> list = new ArrayList<>();
+        try {
+            for (com.sassyscreation.sassyscreationgui.model.Product p : productDAO.getAllProducts()) {
+                list.add(new Product(p.getProductId(), p.getName(), p.getPrice(),
+                        p.getStockQuantity(), p.isCustomizable()));
+            }
+        } catch (SQLException e) {
+            System.err.println("Could not load products: " + e.getMessage());
+        }
+        return list;
     }
 
     private void onProductSelected(Product p) {
