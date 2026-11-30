@@ -92,6 +92,8 @@ public class InventoryController implements Initializable {
         private final String photoClass;
         /** From the database: image file name or full path; null = no picture. */
         private final String imagePath;
+        /** From the database: made-to-order products do not use stock. */
+        private boolean customizable;
 
         public Product(int id, String name, String category, double price, int stock,
                        String photoClass, String imagePath) {
@@ -112,6 +114,8 @@ public class InventoryController implements Initializable {
         public double getPrice() { return price; }
         public int getStock() { return stock; }
         public String getPhotoClass() { return photoClass; }
+        public boolean isCustomizable() { return customizable; }
+        public void setCustomizable(boolean customizable) { this.customizable = customizable; }
     }
 
     private static final ObservableList<Product> PRODUCTS = FXCollections.observableArrayList();
@@ -121,7 +125,7 @@ public class InventoryController implements Initializable {
         PRODUCTS.clear();
         try {
             for (var dbProd : productDAO.getAllProducts()) {
-                PRODUCTS.add(new Product(
+                Product item = new Product(
                         dbProd.getProductId(),
                         dbProd.getName(),
                         dbProd.getCategory(),
@@ -129,7 +133,9 @@ public class InventoryController implements Initializable {
                         dbProd.getStockQuantity(),
                         null,
                         dbProd.getImagePath()
-                ));
+                );
+                item.setCustomizable(dbProd.isCustomizable());
+                PRODUCTS.add(item);
             }
             PRODUCTS.sort(Comparator.comparingInt(Product::getId));
         } catch (Exception e) {
@@ -165,9 +171,9 @@ public class InventoryController implements Initializable {
         for (int i = 0; i < PRODUCTS.size(); i++) {
             Product old = PRODUCTS.get(i);
             if (old.getId() == id) {
-                // TODO: UPDATE the product in the database
-                PRODUCTS.set(i, new Product(id, name, category, price, stock, old.getPhotoClass(), imagePath));
-                return true;
+                Product updated = new Product(id, name, category, price, stock, old.getPhotoClass(), imagePath);
+                updated.setCustomizable(old.isCustomizable());
+                PRODUCTS.set(i, updated);
             }
         }
         return false;
@@ -514,10 +520,11 @@ public class InventoryController implements Initializable {
     /** "10 in stock" (green) / "4 left" (orange) / "Out of stock" (red) badge, all the same size. */
     private Label stockBadge(Product p) {
         Label l;
-        if (p.getStock() <= 0) {
-            l = new Label("Out of stock");
-            l.getStyleClass().add("badge-cancelled");
-        } else if (p.getStock() <= LOW_STOCK) {
+        if (p.isCustomizable()) {
+            l = new Label("Made to order");
+            l.getStyleClass().add("badge-pending");
+            l.setStyle("-fx-background-color: #E3ECF9; -fx-text-fill: #2B5C9E;");
+        } else if (p.getStock() <= 0) {
             l = new Label(p.getStock() + " left");
             l.getStyleClass().add("badge-pending");
         } else {

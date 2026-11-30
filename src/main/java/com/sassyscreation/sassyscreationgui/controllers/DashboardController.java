@@ -380,7 +380,9 @@ public class DashboardController implements Initializable {
         List<LowStockController.StockItem> items = new ArrayList<>();
         try {
             for (com.sassyscreation.sassyscreationgui.model.Product p : productDAO.getAllProducts()) {
-                items.add(new LowStockController.StockItem(p.getName(), p.getCategory(), p.getStockQuantity()));
+                if (!p.isCustomizable()) {
+                    items.add(new LowStockController.StockItem(p.getName(), p.getCategory(), p.getStockQuantity()));
+                }
             }
         } catch (SQLException e) {
             System.err.println("Could not load stock: " + e.getMessage());
