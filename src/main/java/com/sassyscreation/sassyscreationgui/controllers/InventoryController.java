@@ -36,10 +36,7 @@ import java.io.PrintWriter;
 import java.math.BigDecimal;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.Comparator;
-import java.util.Locale;
-import java.util.OptionalInt;
-import java.util.ResourceBundle;
+import java.util.*;
 import java.util.function.Function;
 import java.sql.SQLException;
 
@@ -381,12 +378,26 @@ public class InventoryController implements Initializable {
         String q = tfProductSearch.getText() == null ? "" : tfProductSearch.getText().trim().toLowerCase();
         String cat = selectedCategory();
 
+        // =================================================================
+        //  SQL LIKE SEARCH: the database finds the matching products (searchProducts),
+        //  and we keep only the rows whose id it returned.
+        // =================================================================
+        Set<Integer> foundIds = new HashSet<>();
+        if (!q.isEmpty()) {
+            try {
+                for (var found : productDAO.searchProducts(q)) {
+                    foundIds.add(found.getProductId());
+                }
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
+
         // a new predicate every time forces a re-filter (also needed after in-place edits)
         filteredProducts.setPredicate(p ->
                 (cat.equals("All") || p.getCategory().equals(cat))
                         && (q.isEmpty()
-                        || p.getName().toLowerCase().contains(q)
-                        || p.getCategory().toLowerCase().contains(q)
+                        || foundIds.contains(p.getId())
                         || String.valueOf(p.getId()).equals(q)));
 
         updateSummary();

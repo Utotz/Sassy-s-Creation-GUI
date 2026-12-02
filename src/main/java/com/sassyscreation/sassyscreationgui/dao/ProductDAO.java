@@ -162,4 +162,44 @@ public class ProductDAO {
             return ps.executeUpdate() > 0;
         }
     }
+
+    // =====================================================================
+    //  LOGIC: SEARCH PRODUCTS (SQL LIKE)
+    //  The database finds products whose name OR category contains the keyword.
+    //  The % signs are added to the VALUE (not to the SQL text), so the keyword
+    //  still goes in through a ? and cannot change the query.
+    // =====================================================================
+
+    public List<Product> searchProducts(String keyword) throws SQLException {
+        String sql = "SELECT product_id, name, category, price, "
+                + "stock_quantity, low_stock_threshold, is_customizable, image_path "
+                + "FROM products WHERE is_active = 1 AND (name LIKE ? OR category LIKE ?) "
+                + "ORDER BY name";
+        List<Product> products = new ArrayList<>();
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            String pattern = "%" + keyword + "%";
+            ps.setString(1, pattern);
+            ps.setString(2, pattern);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    products.add(new Product(
+                            rs.getInt("product_id"),
+                            rs.getString("name"),
+                            rs.getString("category"),
+                            rs.getBigDecimal("price"),
+                            rs.getInt("stock_quantity"),
+                            rs.getInt("low_stock_threshold"),
+                            rs.getBoolean("is_customizable"),
+                            rs.getString("image_path")
+                    ));
+                }
+            }
+        }
+        System.out.println("SQL LIKE search '" + keyword + "' -> " + products.size() + " rows");   // TEMPORARY: delete after testing
+        return products;
+    }
 }
