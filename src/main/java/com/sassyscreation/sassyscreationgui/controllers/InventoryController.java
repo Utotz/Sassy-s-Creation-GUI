@@ -41,6 +41,7 @@ import java.util.Locale;
 import java.util.OptionalInt;
 import java.util.ResourceBundle;
 import java.util.function.Function;
+import java.sql.SQLException;
 
 /**
  * Controller for the Product & Inventory screens.
@@ -167,18 +168,13 @@ public class InventoryController implements Initializable {
      * @return true if the product was found
      */
     public static boolean updateProduct(int id, String name, String category, double price,
-                                        int stock, String imagePath) {
-        try {
-            boolean changed = productDAO.updateProduct(id, name, category,
-                    BigDecimal.valueOf(price), stock, imagePath);
-            if (changed) {
-                loadProductsFromDB();        // reload so the list matches the database
-            }
-            return changed;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
+                                        int stock, String imagePath) throws SQLException {
+        boolean changed = productDAO.updateProduct(id, name, category,
+                BigDecimal.valueOf(price), stock, imagePath);
+        if (changed) {
+            loadProductsFromDB();        // reload so the list matches the database
         }
+        return changed;
     }
 
     // ---------------------------------------------------------------

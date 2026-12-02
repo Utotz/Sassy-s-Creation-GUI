@@ -18,6 +18,7 @@ import javafx.stage.Stage;
 import java.io.File;
 import java.net.URL;
 import java.util.Locale;
+import java.sql.SQLException;
 
 /**
  * Controller for the "Edit product" screen (EDITPRODUCT.fxml).
@@ -195,8 +196,18 @@ public class EditProductController {
 
         int stock = spStock.getValue() == null ? 0 : spStock.getValue();
 
-        if (!InventoryController.updateProduct(productId, name, category, price, stock, imagePath)) {
-            warn("Could not save", "The product was not found.");
+        try {
+            if (!InventoryController.updateProduct(productId, name, category, price, stock, imagePath)) {
+                warn("Could not save", "The product was not found.");
+                return;
+            }
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) {          // 1062 = duplicate value in a UNIQUE column
+                warn("Name already used", "A product with that name already exists.");
+            } else {
+                e.printStackTrace();
+                warn("Could not save", "The database could not save the product. Please try again.");
+            }
             return;
         }
         goInventory();
