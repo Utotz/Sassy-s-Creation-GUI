@@ -27,6 +27,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -234,14 +236,27 @@ public class OrdersController implements Initializable {
     }
 
     private void applyFilters() {
-        String text = tfOrderSearch.getText() == null ? "" : tfOrderSearch.getText().trim().toLowerCase();
+        String text = tfOrderSearch.getText() == null ? "" : tfOrderSearch.getText().trim();
         String status = selectedStatus();
+
+        // =================================================================
+        //  SQL LIKE SEARCH: the database finds the matching orders (searchOrders),
+        //  and we keep only the rows whose id it returned.
+        // =================================================================
+        Set<Integer> foundIds = new HashSet<>();
+        if (!text.isEmpty()) {
+            try {
+                for (Order found : orderDAO.searchOrders(text)) {
+                    foundIds.add(found.getOrderId());
+                }
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
 
         filteredOrders.setPredicate(o -> {
             boolean matchesStatus = status == null || status.equals(o.get("status"));
-            boolean matchesText = text.isEmpty()
-                    || String.valueOf(o.get("fb")).toLowerCase().contains(text)
-                    || String.valueOf(o.get("product")).toLowerCase().contains(text);
+            boolean matchesText = text.isEmpty() || foundIds.contains((Integer) o.get("id"));
             return matchesStatus && matchesText;
         });
 

@@ -31,7 +31,7 @@ import javafx.stage.Window;
  *       // delete the order from the database + restore stock, then refresh the table
  *   }
  */
-public class DeleteOrderController {
+public class DeleteOrderController extends BaseDialog {
 
     // Must sit in src/main/resources/com/sassyscreation/sassyscreationgui/
     private static final String FXML_PATH =
@@ -50,9 +50,10 @@ public class DeleteOrderController {
     @FXML private Button btnConfirmDelete;
     @FXML private Button btnCancelDelete;
 
-    private boolean confirmed = false;
-    private double dragX;
-    private double dragY;
+    @Override
+    protected Node getCard() {
+        return root;
+    }
 
     // ---------------------------------------------------------------
     // Opening the dialog
@@ -112,17 +113,7 @@ public class DeleteOrderController {
         // Start focus on Cancel so a stray Enter can't delete the order
         btnCancelDelete.setDefaultButton(true);
 
-        // Drag the window
-        root.setOnMousePressed(e -> {
-            Stage stage = (Stage) root.getScene().getWindow();
-            dragX = e.getScreenX() - stage.getX();
-            dragY = e.getScreenY() - stage.getY();
-        });
-        root.setOnMouseDragged(e -> {
-            Stage stage = (Stage) root.getScene().getWindow();
-            stage.setX(e.getScreenX() - dragX);
-            stage.setY(e.getScreenY() - dragY);
-        });
+        enableDrag();
     }
 
     // ---------------------------------------------------------------
@@ -156,9 +147,5 @@ public class DeleteOrderController {
     private void handleCancelDelete() {
         confirmed = false;
         close();
-    }
-
-    private void close() {
-        ((Stage) btnCancelDelete.getScene().getWindow()).close();
     }
 }

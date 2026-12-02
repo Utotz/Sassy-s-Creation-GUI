@@ -70,6 +70,36 @@ public class OrderDAO {
     }   // getCompletedOrders ends here
 
     // =====================================================================
+    //  LOGIC: SEARCH ORDERS (SQL LIKE + JOIN)
+    //  Finds orders whose customer name OR product name contains the keyword.
+    //  The product name comes from the JOIN with products (see ORDER_SELECT).
+    //  The % signs are added to the VALUE, so the keyword still goes in through a ?.
+    //  READ-ONLY.
+    // =====================================================================
+
+    public List<Order> searchOrders(String keyword) throws SQLException {
+        String sql = ORDER_SELECT
+                + "WHERE o.customer_name LIKE ? OR p.name LIKE ? "
+                + "ORDER BY o.schedule_date DESC, o.order_id DESC";
+        List<Order> orders = new ArrayList<>();
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            String pattern = "%" + keyword + "%";
+            ps.setString(1, pattern);
+            ps.setString(2, pattern);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    orders.add(mapOrder(rs));
+                }
+            }
+        }
+        return orders;
+    }   // searchOrders ends here
+
+    // =====================================================================
     //  LOGIC RESPONSIBLE FOR THE COMPLETED ORDERS REVENUE
     //  SUM(quantity * unit_price) over Done orders only. COALESCE turns "no Done orders"
     //  (SUM = NULL) into 0. An order counts on its schedule_date (decision L39).

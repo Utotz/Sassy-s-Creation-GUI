@@ -33,7 +33,7 @@ import javafx.stage.Window;
  *
  * While the dialog is open, the screen behind it is blurred.
  */
-public class DeleteProductController {
+public class DeleteProductController extends BaseDialog {
 
     // Must sit in src/main/resources/com/sassyscreation/sassyscreationgui/
     private static final String FXML_PATH =
@@ -51,10 +51,10 @@ public class DeleteProductController {
     @FXML private Button btnConfirmDelete;
     @FXML private Button btnCancelDelete;
 
-    private boolean confirmed = false;
-
-    private double dragX;
-    private double dragY;
+    @Override
+    protected Node getCard() {
+        return root;
+    }
 
     // ---------------------------------------------------------------
     // Opening the dialog
@@ -116,17 +116,7 @@ public class DeleteProductController {
         btnCancelDelete.setCancelButton(true);
         btnCancelDelete.setDefaultButton(true);
 
-        // Drag the undecorated window
-        root.setOnMousePressed(e -> {
-            Stage stage = (Stage) root.getScene().getWindow();
-            dragX = e.getScreenX() - stage.getX();
-            dragY = e.getScreenY() - stage.getY();
-        });
-        root.setOnMouseDragged(e -> {
-            Stage stage = (Stage) root.getScene().getWindow();
-            stage.setX(e.getScreenX() - dragX);
-            stage.setY(e.getScreenY() - dragY);
-        });
+        enableDrag();
     }
 
     // ---------------------------------------------------------------
@@ -159,9 +149,5 @@ public class DeleteProductController {
     private void handleCancelDelete() {
         confirmed = false;
         close();
-    }
-
-    private void close() {
-        ((Stage) btnCancelDelete.getScene().getWindow()).close();
     }
 }
