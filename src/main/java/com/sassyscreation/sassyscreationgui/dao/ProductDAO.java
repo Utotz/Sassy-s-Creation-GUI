@@ -199,7 +199,6 @@ public class ProductDAO {
                 }
             }
         }
-        System.out.println("SQL LIKE search '" + keyword + "' -> " + products.size() + " rows");   // TEMPORARY: delete after testing
         return products;
     }
 }
