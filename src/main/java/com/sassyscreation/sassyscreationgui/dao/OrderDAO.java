@@ -283,6 +283,97 @@ public class OrderDAO {
     }   // deleteOrder ends here
 
     // =====================================================================
+    //  LOGIC RESPONSIBLE FOR CHANGING AN ORDER'S STATUS AND KEEPING THE STOCK CORRECT (TRANSACTION)
+    //  Mirror of insertOrder / deleteOrder: ONE connection, autocommit off, all-or-nothing.
+    //  Rule: Pending and Done both HOLD stock. A Cancelled order holds none.
+    //    1. SELECT product_id, quantity, status, is_customizable for this order (no row = error)
+    //    2. same status as now = refused
+    //    3. regular product only (a made-to-order product never touches stock):
+    //         Pending or Done -> Cancelled : stock + quantity   (the stock comes back)
+    //         Cancelled -> Pending or Done : stock - quantity   (guarded: 0 rows = not enough stock)
+    //         Pending <-> Done             : no stock change
+    //    4. UPDATE orders SET status = ? WHERE order_id = ?
+    //    5. commit() - or rollback() on any SQLException
+    // =====================================================================
+
+    public void updateOrderStatus(int orderId, String newStatus) throws SQLException {
+        if (!"Pending".equals(newStatus) && !"Done".equals(newStatus) && !"Cancelled".equals(newStatus)) {
+            throw new SQLException("Unknown status: " + newStatus);
+        }
+
+        String findSql = "SELECT o.product_id, o.quantity, o.status, p.is_customizable "
+                + "FROM orders o JOIN products p ON p.product_id = o.product_id "
+                + "WHERE o.order_id = ?";
+        String restoreSql = "UPDATE products SET stock_quantity = stock_quantity + ? "
+                + "WHERE product_id = ?";
+        String takeSql = "UPDATE products SET stock_quantity = stock_quantity - ? "
+                + "WHERE product_id = ? AND stock_quantity >= ?";
+        String updateSql = "UPDATE orders SET status = ? WHERE order_id = ?";
+
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);          // start the transaction
+            try {
+                int productId;
+                int quantity;
+                String oldStatus;
+                boolean regular;
+                try (PreparedStatement ps = conn.prepareStatement(findSql)) {
+                    ps.setInt(1, orderId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Order not found. It may have been deleted.");
+                        }
+                        productId = rs.getInt("product_id");
+                        quantity = rs.getInt("quantity");
+                        oldStatus = rs.getString("status");
+                        regular = !rs.getBoolean("is_customizable");
+                    }
+                }
+
+                if (oldStatus.equals(newStatus)) {
+                    throw new SQLException("The order is already " + newStatus + ".");
+                }
+
+                if (regular) {
+                    boolean heldBefore = !"Cancelled".equals(oldStatus);
+                    boolean holdsNow = !"Cancelled".equals(newStatus);
+                    if (heldBefore && !holdsNow) {
+                        // the order is given up: its stock comes back
+                        try (PreparedStatement ps = conn.prepareStatement(restoreSql)) {
+                            ps.setInt(1, quantity);
+                            ps.setInt(2, productId);
+                            ps.executeUpdate();
+                        }
+                    } else if (!heldBefore && holdsNow) {
+                        // a cancelled order is brought back: it needs its stock again
+                        try (PreparedStatement ps = conn.prepareStatement(takeSql)) {
+                            ps.setInt(1, quantity);
+                            ps.setInt(2, productId);
+                            ps.setInt(3, quantity);
+                            if (ps.executeUpdate() == 0) {
+                                throw new SQLException("Not enough stock to bring this order back.");
+                            }
+                        }
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
+                    ps.setString(1, newStatus);
+                    ps.setInt(2, orderId);
+                    if (ps.executeUpdate() == 0) {
+                        throw new SQLException("Order not found. It may have been deleted.");
+                    }
+                }
+
+                conn.commit();                  // stock and status change together
+            } catch (SQLException e) {
+                conn.rollback();                // nothing changes if anything failed
+                throw e;
+            }
+        }
+    }   // updateOrderStatus ends here
+
+    // =====================================================================
     //  LOGIC: TURN ONE DATABASE ROW INTO AN Order OBJECT
     //  Used by every method above that returns Order objects, so the column-to-field
     //  mapping exists in one place only. custom_description may be NULL (getString gives null).
