@@ -136,4 +136,30 @@ public class ProductDAO {
             return ps.executeUpdate() > 0;
         }
     }
+
+    // =====================================================================
+    //  LOGIC: UPDATE A PRODUCT (Edit Product screen)
+    //  Parameterized UPDATE of one active product. Returns true if a row was
+    //  changed. A name already used by another product breaks the unique rule
+    //  (uq_products_name) and throws SQLException.
+    // =====================================================================
+
+    public boolean updateProduct(int productId, String name, String category,
+                                 BigDecimal price, int stock, String imagePath) throws SQLException {
+        String sql = "UPDATE products SET name = ?, category = ?, price = ?, "
+                + "stock_quantity = ?, image_path = ? "
+                + "WHERE product_id = ? AND is_active = 1";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, name);
+            ps.setString(2, category);
+            ps.setBigDecimal(3, price);
+            ps.setInt(4, stock);
+            ps.setString(5, imagePath);      // null is allowed (no picture)
+            ps.setInt(6, productId);
+            return ps.executeUpdate() > 0;
+        }
+    }
 }

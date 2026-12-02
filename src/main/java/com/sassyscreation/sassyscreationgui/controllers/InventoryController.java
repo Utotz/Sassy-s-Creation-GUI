@@ -168,15 +168,17 @@ public class InventoryController implements Initializable {
      */
     public static boolean updateProduct(int id, String name, String category, double price,
                                         int stock, String imagePath) {
-        for (int i = 0; i < PRODUCTS.size(); i++) {
-            Product old = PRODUCTS.get(i);
-            if (old.getId() == id) {
-                Product updated = new Product(id, name, category, price, stock, old.getPhotoClass(), imagePath);
-                updated.setCustomizable(old.isCustomizable());
-                PRODUCTS.set(i, updated);
+        try {
+            boolean changed = productDAO.updateProduct(id, name, category,
+                    BigDecimal.valueOf(price), stock, imagePath);
+            if (changed) {
+                loadProductsFromDB();        // reload so the list matches the database
             }
+            return changed;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
         }
-        return false;
     }
 
     // ---------------------------------------------------------------
