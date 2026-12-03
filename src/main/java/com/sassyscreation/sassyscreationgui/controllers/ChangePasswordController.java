@@ -13,6 +13,8 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import com.sassyscreation.sassyscreationgui.dao.UserDAO;
+import java.sql.SQLException;
 
 /**
  * Controller for the "Change password" dialog (CHANGEPASSWORD.fxml).
@@ -22,6 +24,7 @@ import javafx.stage.WindowEvent;
 public class ChangePasswordController {
 
     private static final int MIN_LENGTH = 8;
+    private final UserDAO userDAO = new UserDAO();
 
     private final EventHandler<KeyEvent> escHandler = e -> {
         if (e.getCode() == KeyCode.ESCAPE) handleCancelPassword();
@@ -133,35 +136,22 @@ public class ChangePasswordController {
             pfChangeNew.requestFocus();
             return;
         }
-        if (!verifyCurrentPassword(current)) {
-            showError("Current password is incorrect.");
-            pfCurrentPassword.requestFocus();
+        // =================================================================
+        //  LOGIC: check the current password, then save the new one
+        // =================================================================
+        try {
+            if (!userDAO.checkLogin(LoginController.currentUsername, current)) {
+                showError("Current password is incorrect.");
+                pfCurrentPassword.requestFocus();
+                return;
+            }
+            userDAO.changePassword(LoginController.currentUsername, newPass);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            showError("Could not update the password. Check the database.");
             return;
         }
-
-        if (updatePassword(newPass)) {
-            close();
-        } else {
-            showError("Could not update the password. Please try again.");
-        }
-    }
-
-    // ---------------------------------------------------------------
-    // TODO: connect these two to your database / login logic
-    // ---------------------------------------------------------------
-
-    /** Return true if {@code password} matches the logged-in user's current password. */
-    private boolean verifyCurrentPassword(String password) {
-        // TODO: use the same check LoginController uses
-        // (query your users table, compare hash, etc.)
-        // NOTE: returns true for now, so ANY current password is accepted until you implement this.
-        return true;
-    }
-
-    /** Save the new password (ideally hashed). Return true on success. */
-    private boolean updatePassword(String newPassword) {
-        // TODO: UPDATE users SET password = ? WHERE ...
-        return true;
+        close();
     }
 
     // ---------------------------------------------------------------

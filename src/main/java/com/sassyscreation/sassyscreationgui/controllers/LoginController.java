@@ -18,10 +18,10 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ResourceBundle;
 import java.util.prefs.Preferences;
+import com.sassyscreation.sassyscreationgui.dao.UserDAO;
+import java.sql.SQLException;
 
 public class LoginController implements Initializable {
 
@@ -53,6 +53,9 @@ public class LoginController implements Initializable {
 
     private final BooleanProperty lockedOut = new SimpleBooleanProperty(false);
     private int failedAttempts = 0;
+    private final UserDAO userDAO = new UserDAO();
+    /** Who is logged in; Change password uses it. */
+    public static String currentUsername;
     private Timeline lockoutTimer;
 
     @Override
@@ -105,7 +108,17 @@ public class LoginController implements Initializable {
         String username = tfUsername.getText().trim();
         String password = pfPassword.getText();
 
-        if (authenticate(username, password)) {
+        boolean correct;
+        try {
+            correct = userDAO.checkLogin(username, password);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            lblError.setText("Database error. Check XAMPP and the users table.");
+            return;
+        }
+
+        if (correct) {
+            currentUsername = username;
             failedAttempts = 0;
             lblError.setText("");
             lblAttempts.setText(MAX_ATTEMPTS + " attempts allowed before a " + LOCKOUT_SECONDS + "-second lockout");
@@ -169,23 +182,6 @@ public class LoginController implements Initializable {
     }
 
     // ---- helpers ----
-
-    /**
-     * TEMPORARY: hard-coded credentials so you can test the screen.
-     * Replace this with a real check (database query + hashed passwords).
-     */
-    private boolean authenticate(String username, String password) {
-        boolean userOk = safeEquals(username, "admin");
-        boolean passOk = safeEquals(password, "admin123");
-        return userOk && passOk;   // no short-circuit, so both are always compared
-    }
-
-    /** Constant-time string comparison. */
-    private boolean safeEquals(String a, String b) {
-        return MessageDigest.isEqual(
-                a.getBytes(StandardCharsets.UTF_8),
-                b.getBytes(StandardCharsets.UTF_8));
-    }
 
     /** Loads DASHBOARD.fxml and swaps it into the current window. */
     private void openMainScreen() {
