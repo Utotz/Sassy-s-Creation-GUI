@@ -306,6 +306,17 @@ public class OrdersController implements Initializable {
         Label badge = new Label(status);
         badge.getStyleClass().add("badge-" + status.toLowerCase());
 
+        ContextMenu menu = new ContextMenu();
+        for (String s : new String[]{"Pending", "Done", "Cancelled"}) {
+            if (!s.equals(status)) {
+                MenuItem item = new MenuItem("Mark as " + s);
+                item.setOnAction(e -> changeStatus(o, s));
+                menu.getItems().add(item);
+            }
+        }
+        badge.setStyle("-fx-cursor: hand;");
+        badge.setOnMouseClicked(e -> menu.show(badge, e.getScreenX(), e.getScreenY()));
+
         HBox header = new HBox(12, avatar, names, badge);
         header.setAlignment(Pos.CENTER_LEFT);
 
@@ -441,6 +452,31 @@ public class OrdersController implements Initializable {
         // TODO: pass the order into AddOrderController so it can pre-fill the form for editing.
         switchScreen("ADDORDER.fxml", "Edit order");
     }
+
+
+    private void changeStatus(Map<String, Object> o, String newStatus) {
+        boolean confirmed = StatusConfirmController.show(
+                currentStage(),
+                o.get("id"),
+                String.valueOf(o.get("fb")),
+                String.valueOf(o.get("product")),
+                String.valueOf(o.get("status")),
+                newStatus);
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            orderDAO.updateOrderStatus((Integer) o.get("id"), newStatus);
+        } catch (SQLException e) {
+            showError("Could not change the status", e.getMessage());
+            return;
+        }
+        loadOrders();
+        applyFilters();
+        updateSummary();
+    } // change status ends here
 
     private void deleteOrder(Map<String, Object> o) {
         boolean confirmed = DeleteOrderController.show(
