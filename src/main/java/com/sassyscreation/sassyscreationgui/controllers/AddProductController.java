@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.sql.SQLException;
 
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -202,10 +203,16 @@ public class AddProductController implements Initializable {
             return;
         }
 
-        // TODO: also INSERT the product into the database (photoPath is available if you store it)
         String savedPhoto = saveCopyOfPhoto();
-        if (!InventoryController.addProduct(name, category, price, stock, savedPhoto)) {
-            showError("Could not save product", "The product could not be saved to the database.");
+        try {
+            InventoryController.addProduct(name, category, price, stock, savedPhoto);
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) {          // 1062 = duplicate value in a UNIQUE column
+                showWarning("Name already used", "A product with that name already exists.");
+            } else {
+                e.printStackTrace();
+                showError("Could not save product", "The database could not save the product. Please try again.");
+            }
             return;
         }
 

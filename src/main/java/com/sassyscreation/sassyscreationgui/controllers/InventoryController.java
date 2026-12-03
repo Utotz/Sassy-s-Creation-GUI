@@ -144,18 +144,11 @@ public class InventoryController implements Initializable {
     /**
      * Called by AddProductController when a new product is saved.
      * Inserts it into the database and reloads the list.
-     *
-     * @return true if it was saved
+     * Throws SQLException so the screen can show a clear message (e.g. duplicate name).
      */
-    public static boolean addProduct(String name, String category, double price, int stock, String imagePath) {
-        try {
-            productDAO.insertProduct(name, category, BigDecimal.valueOf(price), stock, imagePath);
-            loadProductsFromDB();
-            return true;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
-        }
+    public static void addProduct(String name, String category, double price, int stock, String imagePath) throws SQLException {
+        productDAO.insertProduct(name, category, BigDecimal.valueOf(price), stock, imagePath);
+        loadProductsFromDB();
     }
 
     /**
