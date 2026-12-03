@@ -98,7 +98,7 @@
                         <HBox alignment="TOP_LEFT">
                            <children>
                               <VBox><children>
-                                 <Label styleClass="page-title" text="Add Order" />
+                                 <Label fx:id="lblTitle" styleClass="page-title" text="Add Order" />
                                  <Label fx:id="lblStockNote" styleClass="page-sub" text="Stock is deducted when the order is saved" />
                               </children></VBox>
                               <Region HBox.hgrow="ALWAYS" />

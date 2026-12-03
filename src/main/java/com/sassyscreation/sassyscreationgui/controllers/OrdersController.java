@@ -448,9 +448,31 @@ public class OrdersController implements Initializable {
     }
 
     private void openAddOrder(Map<String, Object> o) {
-        // ADDORDER.fxml is a full page (with sidebar), so open it as a screen, not a dialog.
-        // TODO: pass the order into AddOrderController so it can pre-fill the form for editing.
-        switchScreen("ADDORDER.fxml", "Edit order");
+        // ADDORDER.fxml is a full page; load it, then hand it the order to edit
+        try {
+            Order selected = null;
+            for (Order order : orderDAO.getAllOrders()) {
+                if (order.getOrderId() == (Integer) o.get("id")) {
+                    selected = order;
+                }
+            }
+            if (selected == null) {
+                showError("Order not found", "It may have been deleted.");
+                return;
+            }
+
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(FXML_PATH + "ADDORDER.fxml"));
+            Parent root = loader.load();
+            AddOrderController form = loader.getController();
+            form.editOrder(selected);
+
+            Stage stage = currentStage();
+            ScreenTransition.show(stage.getScene(), root);
+            stage.setTitle("Sassy's Creation - Edit order");
+        } catch (Exception e) {
+            e.printStackTrace();
+            showError("Could not open Edit order", rootCause(e));
+        }
     }
 
 

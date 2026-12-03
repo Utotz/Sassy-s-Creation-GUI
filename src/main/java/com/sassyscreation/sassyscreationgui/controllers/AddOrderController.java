@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import com.sassyscreation.sassyscreationgui.model.Order;
 import com.sassyscreation.sassyscreationgui.dao.ProductDAO;
 import com.sassyscreation.sassyscreationgui.dao.OrderDAO;
 
@@ -44,6 +45,7 @@ public class AddOrderController {
     @FXML private SidebarController sidebarController;
 
     // ---- Header ----
+    @FXML private Label lblTitle;
     @FXML private Label lblStockNote;
     @FXML private Button btnBackOrders;
 
@@ -126,6 +128,37 @@ public class AddOrderController {
         // TODO: call sidebarController.setOrdersBadge(<pending order count from DB>)
     }
 
+
+    // =====================================================================
+    //  LOGIC: EDIT MODE
+    //  editing == null means "new order". OrdersController calls editOrder()
+    //  after the screen loads, which fills the form with the saved values.
+    // =====================================================================
+    private Order editing;
+
+    public void editOrder(Order order) {
+        editing = order;
+        lblTitle.setText("Edit Order #" + order.getOrderId());
+        btnSaveOrder.setText("Save changes");
+
+        for (Product p : cbOrderProduct.getItems()) {
+            if (p.getId() == order.getProductId()) {
+                cbOrderProduct.setValue(p);
+            }
+        }
+        tfFbName.setText(order.getCustomerName());
+        tfColor.setText(order.getColor());
+        spOrderQty.getValueFactory().setValue(order.getQuantity());
+        tfPrice.setText(order.getUnitPrice().toPlainString());   // after the product, which fills the catalog price
+        dpDate.setValue(order.getScheduleDate());
+        cbStatus.setValue(order.getStatus());
+        if ("Meetup".equals(order.getArrangement())) {
+            tbMeetup.setSelected(true);
+        } else {
+            tbPickup.setSelected(true);
+        }
+    }
+
     private List<Product> loadProducts() {
         List<Product> list = new ArrayList<>();
         try {
@@ -195,8 +228,14 @@ public class AddOrderController {
             spOrderQty.requestFocus();
             return;
         }
-        if (!product.isCustomizable() && !"Cancelled".equals(status) && qty > product.getStock()) {
-            warn("Not enough stock. Available: " + product.getStock());
+        // When editing, the pieces this order already holds are also available to it
+        int available = product.getStock();
+        if (editing != null && editing.getProductId() == product.getId()
+                && !"Cancelled".equals(editing.getStatus())) {
+            available = available + editing.getQuantity();
+        }
+        if (!product.isCustomizable() && !"Cancelled".equals(status) && qty > available) {
+            warn("Not enough stock. Available: " + available);
             spOrderQty.requestFocus();
             return;
         }
@@ -234,7 +273,12 @@ public class AddOrderController {
         String arrangement = tbMeetup.isSelected() ? "Meetup" : "Pickup";
 
         try {
-            orderDAO.insertOrder(customer, product.getId(), color, qty, price, arrangement, date,  status);
+            if (editing == null) {
+                orderDAO.insertOrder(customer, product.getId(), color, qty, price, arrangement, date, status);
+            } else {
+                orderDAO.updateOrder(editing.getOrderId(), customer, product.getId(), color, qty,
+                        price, arrangement, date, status);
+            }
         } catch (SQLException e) {
             error("Could not save the order:\n" + e.getMessage());
             return;

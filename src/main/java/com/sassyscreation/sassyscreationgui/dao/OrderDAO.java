@@ -409,6 +409,107 @@ public class OrderDAO {
     //  mapping exists in one place only. custom_description may be NULL (getString gives null).
     // =====================================================================
 
+
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR EDITING AN ORDER AND KEEPING THE STOCK CORRECT (TRANSACTION)
+    //    1. read the OLD product, quantity and status of the order
+    //    2. give the old stock back (regular product, not Cancelled)
+    //    3. take the new stock (regular product, not Cancelled); not enough = rollback
+    //    4. UPDATE the order row, then commit()
+    // =====================================================================
+
+    public void updateOrder(int orderId, String customerName, int productId, String color,
+                            int quantity, BigDecimal unitPrice, String arrangement,
+                            LocalDate scheduleDate, String status) throws SQLException {
+        String oldSql = "SELECT o.product_id, o.quantity, o.status, p.is_customizable "
+                + "FROM orders o JOIN products p ON p.product_id = o.product_id "
+                + "WHERE o.order_id = ?";
+        String newSql = "SELECT is_customizable FROM products "
+                + "WHERE product_id = ? AND (is_active = 1 OR product_id = ?)";
+        String giveSql = "UPDATE products SET stock_quantity = stock_quantity + ? "
+                + "WHERE product_id = ?";
+        String takeSql = "UPDATE products SET stock_quantity = stock_quantity - ? "
+                + "WHERE product_id = ? AND stock_quantity >= ?";
+        String updateSql = "UPDATE orders SET customer_name = ?, product_id = ?, color = ?, "
+                + "quantity = ?, unit_price = ?, arrangement = ?, schedule_date = ?, status = ? "
+                + "WHERE order_id = ?";
+
+        if (quantity < 1) {
+            throw new SQLException("Quantity must be at least 1.");
+        }
+
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int oldProductId;
+                int oldQuantity;
+                boolean oldHeldStock;
+                try (PreparedStatement ps = conn.prepareStatement(oldSql)) {
+                    ps.setInt(1, orderId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Order not found. It may have been deleted.");
+                        }
+                        oldProductId = rs.getInt("product_id");
+                        oldQuantity = rs.getInt("quantity");
+                        oldHeldStock = !rs.getBoolean("is_customizable")
+                                && !"Cancelled".equals(rs.getString("status"));
+                    }
+                }
+
+                boolean newNeedsStock;
+                try (PreparedStatement ps = conn.prepareStatement(newSql)) {
+                    ps.setInt(1, productId);
+                    ps.setInt(2, oldProductId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Product not found or no longer available.");
+                        }
+                        newNeedsStock = !rs.getBoolean("is_customizable")
+                                && !"Cancelled".equals(status);
+                    }
+                }
+
+                if (oldHeldStock) {
+                    try (PreparedStatement ps = conn.prepareStatement(giveSql)) {
+                        ps.setInt(1, oldQuantity);
+                        ps.setInt(2, oldProductId);
+                        ps.executeUpdate();
+                    }
+                }
+
+                if (newNeedsStock) {
+                    try (PreparedStatement ps = conn.prepareStatement(takeSql)) {
+                        ps.setInt(1, quantity);
+                        ps.setInt(2, productId);
+                        ps.setInt(3, quantity);
+                        if (ps.executeUpdate() == 0) {
+                            throw new SQLException("Not enough stock for this order.");
+                        }
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
+                    ps.setString(1, customerName);
+                    ps.setInt(2, productId);
+                    ps.setString(3, color);
+                    ps.setInt(4, quantity);
+                    ps.setBigDecimal(5, unitPrice);
+                    ps.setString(6, arrangement);
+                    ps.setDate(7, java.sql.Date.valueOf(scheduleDate));
+                    ps.setString(8, status);
+                    ps.setInt(9, orderId);
+                    ps.executeUpdate();
+                }
+
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }   // updateOrder ends here
+
     private Order mapOrder(ResultSet rs) throws SQLException {
         return new Order(
                 rs.getInt("order_id"),
