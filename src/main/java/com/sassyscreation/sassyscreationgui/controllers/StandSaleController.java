@@ -547,15 +547,6 @@ public class StandSaleController implements Initializable {
         }
     }
 
-    /**
-     * Re-applies the newest-first order. Needed after an in-place edit, because the row maps are
-     * not observable, so the SortedList cannot notice that a row's date changed.
-     */
-    private void resortSales() {
-        sortedSales.setComparator(null);
-        sortedSales.setComparator(NEWEST_FIRST);
-    }
-
     // =====================================================================
     //  Filters (Qty + Unit price dropdowns)
     // =====================================================================
@@ -635,10 +626,7 @@ public class StandSaleController implements Initializable {
         b.setTooltip(new Tooltip(tooltip));
         return b;
     }
-    // =====================================================================
-    //  LOGIC: EDIT A SALE - SCREEN ONLY, NOT SAVED
-    //  ONGOING CONNECTION TO DB
-    // =====================================================================
+
 
     private void editSale(Map<String, Object> row) {
         LocalDate date;
@@ -663,31 +651,32 @@ public class StandSaleController implements Initializable {
                 (name, qty, unitPrice, newDate) -> applyEdit(row, name, qty, unitPrice, newDate));
     }
 
-    /** Gives the old quantity back to the old product, takes the new quantity from the new one. */
+    // =====================================================================
+    //  LOGIC: EDIT A SALE (SAVED TO THE DATABASE)
+    //  standSaleDAO.updateSale does the stock and the row in one transaction,
+    //  then products and sales are reloaded so the screen matches the database.
+    // =====================================================================
+
     private void applyEdit(Map<String, Object> row, String newName, int newQty,
                            double unitPrice, LocalDate newDate) {
-        Product oldProduct = products.get(String.valueOf(row.get("Product")));
-        if (oldProduct != null) {
-            oldProduct.stock += (Integer) row.get("Qty");
-        }
         Product newProduct = products.get(newName);
-        if (newProduct != null) {
-            newProduct.stock -= newQty;
+        if (newProduct == null) {
+            showWarning("Could not edit the sale",
+                    "This product was removed from Inventory. Pick another product.");
+            return;
         }
-
-        // TODO: also UPDATE the sale and the stock in the database
-        row.put("Product", newName);
-        row.put("Qty", newQty);
-        row.put("Price", unitPrice);
-        row.put("Total", newQty * unitPrice);
-        row.put("Date", newDate.toString());
-
-        applyFilters();   // the edited row may now match (or no longer match) the dropdowns
-        resortSales();    // the date may have changed, keep newest first
-        tvSales.refresh();
+        try {
+            standSaleDAO.updateSale((Integer) row.get("SaleId"), newProduct.id, newQty, newDate);
+        } catch (SQLException e) {
+            showWarning("Could not edit the sale", e.getMessage());
+            return;   // nothing was changed
+        }
+        loadProducts();   // fresh stock from the database
+        loadSales();      // fresh history from the database
         updateForm();
         updateSummary();
     }
+
     // =====================================================================
     //  LOGIC: DELETE A SALE (SAVED TO THE DATABASE)
     //  1. the confirmation dialog (DeleteSaleController) asks first

@@ -162,4 +162,90 @@ public class StandSaleDAO {
             }
         }
     }   // deleteSale ends here
+
+    // =====================================================================
+    //  LOGIC RESPONSIBLE FOR EDITING A SALE AND KEEPING THE STOCK CORRECT (TRANSACTION)
+    //    1. read the OLD product, quantity and price of the sale
+    //    2. give the old quantity back
+    //    3. take the new quantity; not enough stock = rollback
+    //    4. same product keeps its saved price, a different product uses its current price
+    //    5. UPDATE the sale row, then commit()
+    // =====================================================================
+
+    public void updateSale(int saleId, int productId, int quantity, LocalDate saleDate)
+            throws SQLException {
+        String oldSql = "SELECT product_id, quantity, unit_price FROM stand_sales WHERE sale_id = ?";
+        String giveSql = "UPDATE products SET stock_quantity = stock_quantity + ? "
+                + "WHERE product_id = ?";
+        String takeSql = "UPDATE products SET stock_quantity = stock_quantity - ? "
+                + "WHERE product_id = ? AND stock_quantity >= ?";
+        String priceSql = "SELECT price FROM products WHERE product_id = ?";
+        String updateSql = "UPDATE stand_sales SET product_id = ?, quantity = ?, "
+                + "unit_price = ?, sale_date = ? WHERE sale_id = ?";
+
+        if (quantity < 1) {
+            throw new SQLException("Quantity must be at least 1.");
+        }
+
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int oldProductId;
+                int oldQuantity;
+                BigDecimal unitPrice;
+                try (PreparedStatement ps = conn.prepareStatement(oldSql)) {
+                    ps.setInt(1, saleId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Sale not found. It may have been deleted.");
+                        }
+                        oldProductId = rs.getInt("product_id");
+                        oldQuantity = rs.getInt("quantity");
+                        unitPrice = rs.getBigDecimal("unit_price");
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(giveSql)) {
+                    ps.setInt(1, oldQuantity);
+                    ps.setInt(2, oldProductId);
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(takeSql)) {
+                    ps.setInt(1, quantity);
+                    ps.setInt(2, productId);
+                    ps.setInt(3, quantity);
+                    if (ps.executeUpdate() == 0) {
+                        throw new SQLException("Not enough stock for this sale.");
+                    }
+                }
+
+                if (productId != oldProductId) {
+                    try (PreparedStatement ps = conn.prepareStatement(priceSql)) {
+                        ps.setInt(1, productId);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()) {
+                                throw new SQLException("Product not found.");
+                            }
+                            unitPrice = rs.getBigDecimal("price");
+                        }
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
+                    ps.setInt(1, productId);
+                    ps.setInt(2, quantity);
+                    ps.setBigDecimal(3, unitPrice);
+                    ps.setDate(4, java.sql.Date.valueOf(saleDate));
+                    ps.setInt(5, saleId);
+                    ps.executeUpdate();
+                }
+
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }   // updateSale ends here
 }
