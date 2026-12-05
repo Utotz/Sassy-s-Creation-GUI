@@ -334,7 +334,6 @@ public class DashboardController implements Initializable {
         }
         lblPickupCount.setText(String.valueOf(pickup));
         lblDeliveryCount.setText(String.valueOf(meetup));
-        sidebarController.setOrdersBadge(pickup + meetup);
         updateReminderCount(pickup + meetup);
     }
 

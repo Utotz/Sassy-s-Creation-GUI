@@ -32,6 +32,9 @@ import javafx.util.Duration;
 
 import java.net.URL;
 import java.util.ResourceBundle;
+import java.util.ResourceBundle;
+import com.sassyscreation.sassyscreationgui.dao.OrderDAO;
+import java.sql.SQLException;
 
 /**
  * Controller of the shared left navigation panel (SIDEBAR.fxml).
@@ -106,6 +109,7 @@ public class SidebarController implements Initializable {
         navBox.getChildren().add(bar);
 
         applyActiveFromStyleClass();
+        fillOrdersBadge(lblNavOrdersBadge);
     }
 
     // =====================================================================
@@ -191,6 +195,24 @@ public class SidebarController implements Initializable {
     public void setOrdersBadge(int count) {
         lblNavOrdersBadge.setText(String.valueOf(count));
         lblNavOrdersBadge.setVisible(count > 0);
+    }
+
+    // =====================================================================
+    //  LOGIC: THE NUMBER NEXT TO "Orders"
+    //  It is the number of PENDING orders. Every screen calls this one method,
+    //  so the number is the same everywhere. getStatusSummary() is in OrderDAO.
+    //  It is static because Add Product and Edit Sale have their own sidebar
+    //  and no SidebarController object to call.
+    // =====================================================================
+    public static void fillOrdersBadge(Label badge) {
+        try {
+            int pending = new OrderDAO().getStatusSummary().get("Pending");
+            badge.setText(String.valueOf(pending));
+            badge.setVisible(pending > 0);
+        } catch (SQLException e) {
+            badge.setVisible(false);
+            System.err.println("Could not count pending orders: " + e.getMessage());
+        }
     }
 
     private void applyActiveFromStyleClass() {

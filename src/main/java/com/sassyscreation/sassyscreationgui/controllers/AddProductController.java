@@ -104,6 +104,7 @@ public class AddProductController implements Initializable {
 
         // Badge: don't reserve space when hidden
         lblNavOrdersBadge.managedProperty().bind(lblNavOrdersBadge.visibleProperty());
+        SidebarController.fillOrdersBadge(lblNavOrdersBadge);
 
         // Click the photo box to choose an image
         boxProductPhoto.setCursor(Cursor.HAND);

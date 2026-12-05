@@ -163,6 +163,7 @@ public class EditSaleController {
     private void initialize() {
         // Badge: don't reserve space when hidden
         lblNavOrdersBadge.managedProperty().bind(lblNavOrdersBadge.visibleProperty());
+        SidebarController.fillOrdersBadge(lblNavOrdersBadge);
         // TODO: set the badge from the real pending-order count
 
         if (spEditQty.getValueFactory() == null) {
