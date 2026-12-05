@@ -15,9 +15,9 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.Locale;
+
+import com.sassyscreation.sassyscreationgui.dao.UserDAO;
+import java.sql.SQLException;
 
 /**
  * Controller for "Forgot password?" step 1 of 2 (FORGOTPASSWORD.fxml).
@@ -43,6 +43,7 @@ public class ForgotPasswordController {
     @FXML private Button btnBackToLogin;
 
     private int failedAttempts = 0;
+    private final UserDAO userDAO = new UserDAO();
 
     @FXML
     private void initialize() {
@@ -94,7 +95,16 @@ public class ForgotPasswordController {
             return;
         }
 
-        if (verifyIdentity(username, question, answer)) {
+        boolean verified;
+        try {
+            verified = userDAO.checkSecurityAnswer(username, question, answer);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            showError("Database error. Check XAMPP and the users table.");
+            return;
+        }
+
+        if (verified) {
             failedAttempts = 0;
             goToResetStep(username);
         } else {
@@ -115,31 +125,6 @@ public class ForgotPasswordController {
                 pfSecurityAnswer.requestFocus();
             }
         }
-    }
-
-    /**
-     * TEMPORARY: hard-coded record so you can test the screen
-     * (username "admin", first question, answer "buddy").
-     * Replace with a database lookup: load the user's saved question and HASHED answer,
-     * then compare the hash of the normalized answer.
-     */
-    private boolean verifyIdentity(String username, String question, String answer) {
-        boolean userOk = safeEquals(username, "admin");
-        boolean questionOk = safeEquals(question, "What was the name of your first pet?");
-        boolean answerOk = safeEquals(normalize(answer), "buddy");
-        return userOk && questionOk && answerOk;   // no short-circuit, all are always compared
-    }
-
-    /** Answers are compared ignoring case and surrounding spaces. */
-    private String normalize(String s) {
-        return s.trim().toLowerCase(Locale.ROOT);
-    }
-
-    /** Constant-time string comparison. */
-    private boolean safeEquals(String a, String b) {
-        return MessageDigest.isEqual(
-                a.getBytes(StandardCharsets.UTF_8),
-                b.getBytes(StandardCharsets.UTF_8));
     }
 
     // =====================================================================

@@ -22,6 +22,7 @@ import java.util.ResourceBundle;
 import java.util.prefs.Preferences;
 import com.sassyscreation.sassyscreationgui.dao.UserDAO;
 import java.sql.SQLException;
+import java.util.Optional;
 
 public class LoginController implements Initializable {
 
@@ -129,6 +130,7 @@ public class LoginController implements Initializable {
                 prefs.remove(PREF_USERNAME);
             }
 
+            askSecurityQuestion(username);
             openMainScreen();
         } else {
             failedAttempts++;
@@ -182,6 +184,46 @@ public class LoginController implements Initializable {
     }
 
     // ---- helpers ----
+
+    // =====================================================================
+    //  LOGIC: FIRST LOGIN, SET THE SECURITY QUESTION
+    //  Asked only while the user has none. Forgot password checks this answer.
+    //  The question texts must match the ones in FORGOTPASSWORD.fxml.
+    // =====================================================================
+    private void askSecurityQuestion(String username) {
+        try {
+            if (userDAO.hasSecurityAnswer(username)) {
+                return;
+            }
+
+            ChoiceDialog<String> questions = new ChoiceDialog<>(
+                    "What was the name of your first pet?",
+                    "What was the name of your first pet?",
+                    "What is your mother's maiden name?",
+                    "What was the name of your elementary school?");
+            questions.setTitle("Security question");
+            questions.setHeaderText("Set a security question for Forgot password");
+            questions.setContentText("Question:");
+            Optional<String> question = questions.showAndWait();
+            if (question.isEmpty()) {
+                return;   // cancelled: asked again at the next login
+            }
+
+            TextInputDialog input = new TextInputDialog();
+            input.setTitle("Security question");
+            input.setHeaderText(question.get());
+            input.setContentText("Answer:");
+            Optional<String> answer = input.showAndWait();
+            if (answer.isEmpty() || answer.get().isBlank()) {
+                return;
+            }
+
+            userDAO.saveSecurityAnswer(username, question.get(), answer.get());
+        } catch (SQLException e) {
+            e.printStackTrace();   // do not block the login
+        }
+    }
+
 
     /** Loads DASHBOARD.fxml and swaps it into the current window. */
     private void openMainScreen() {

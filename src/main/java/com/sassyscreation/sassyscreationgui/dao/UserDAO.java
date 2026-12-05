@@ -86,6 +86,61 @@ public class UserDAO {
         }
     }   // createFirstUser ends here
 
+    // =====================================================================
+    //  LOGIC: SECURITY QUESTION (used by Forgot password)
+    //  The answer is stored like a password: salt + hash. Capital letters and
+    //  outer spaces are ignored, so "Buddy " and "buddy" are the same answer.
+    // =====================================================================
+
+    public boolean hasSecurityAnswer(String username) throws SQLException {
+        String sql = "SELECT answer_hash FROM users WHERE username = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getString("answer_hash") != null;
+            }
+        }
+    }   // hasSecurityAnswer ends here
+
+    public void saveSecurityAnswer(String username, String question, String answer) throws SQLException {
+        String sql = "UPDATE users SET security_question = ?, answer_hash = ?, answer_salt = ? "
+                + "WHERE username = ?";
+        byte[] salt = newSalt();
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, question);
+            ps.setString(2, hash(answer.trim().toLowerCase(), salt));
+            ps.setString(3, Base64.getEncoder().encodeToString(salt));
+            ps.setString(4, username);
+            if (ps.executeUpdate() == 0) {
+                throw new SQLException("User not found.");
+            }
+        }
+    }   // saveSecurityAnswer ends here
+
+    public boolean checkSecurityAnswer(String username, String question, String answer) throws SQLException {
+        String sql = "SELECT answer_hash, answer_salt FROM users "
+                + "WHERE username = ? AND security_question = ?";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, username);
+            ps.setString(2, question);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return false;
+                }
+                byte[] salt = Base64.getDecoder().decode(rs.getString("answer_salt"));
+                return hash(answer.trim().toLowerCase(), salt).equals(rs.getString("answer_hash"));
+            }
+        }
+    }   // checkSecurityAnswer ends here
+
     private byte[] newSalt() {
         byte[] salt = new byte[16];
         new SecureRandom().nextBytes(salt);

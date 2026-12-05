@@ -15,6 +15,8 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 import java.net.URL;
+import com.sassyscreation.sassyscreationgui.dao.UserDAO;
+import java.sql.SQLException;
 
 /**
  * Controller for "Forgot password?" step 2 of 2 (RESETPASSWORD.fxml).
@@ -43,6 +45,7 @@ public class ResetPasswordController {
 
     /** Whose password is being changed (set by the forgot password step). */
     private String username;
+    private final UserDAO userDAO = new UserDAO();
 
     public void setUsername(String username) {
         this.username = username;
@@ -137,14 +140,20 @@ public class ResetPasswordController {
     //  Helpers
     // =====================================================================
 
-    /**
-     * TEMPORARY: does nothing yet.
-     * Replace with a database update that stores a HASHED password
-     * (for example BCrypt) for the given username.
-     */
+
+    // =====================================================================
+    //  LOGIC: SAVE THE NEW PASSWORD (Forgot password, step 2)
+    // =====================================================================
     private boolean savePassword(String username, String newPassword) {
-        return true;
+        try {
+            userDAO.changePassword(username, newPassword);
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
+
 
     private void updateStrength(String password) {
         if (password == null || password.isEmpty()) {
