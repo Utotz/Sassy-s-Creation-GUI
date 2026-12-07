@@ -107,7 +107,6 @@ public class StatusConfirmController {
         dOldStatus.setText(oldStatus);
         dNewStatus.setText(newStatus);
 
-        // TODO: adjust these notes to match your real stock rules
         if ("Cancelled".equalsIgnoreCase(newStatus)) {
             lblStatusNote.setText("The reserved stock will be returned to inventory.");
             lblStatusNote.setVisible(true);

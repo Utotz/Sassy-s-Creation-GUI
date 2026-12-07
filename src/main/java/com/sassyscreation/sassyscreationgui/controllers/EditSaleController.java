@@ -164,7 +164,6 @@ public class EditSaleController {
         // Badge: don't reserve space when hidden
         lblNavOrdersBadge.managedProperty().bind(lblNavOrdersBadge.visibleProperty());
         SidebarController.fillOrdersBadge(lblNavOrdersBadge);
-        // TODO: set the badge from the real pending-order count
 
         if (spEditQty.getValueFactory() == null) {
             spEditQty.setValueFactory(
@@ -297,7 +296,6 @@ public class EditSaleController {
             return;
         }
 
-        // TODO: also UPDATE the sale and the stock in the database (in ONE transaction)
         if (listener != null) {
             listener.onSave(name, qty, unitPrice, date);
         }

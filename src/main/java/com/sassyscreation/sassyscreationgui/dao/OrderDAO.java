@@ -404,13 +404,6 @@ public class OrderDAO {
     }   // updateOrderStatus ends here
 
     // =====================================================================
-    //  LOGIC: TURN ONE DATABASE ROW INTO AN Order OBJECT
-    //  Used by every method above that returns Order objects, so the column-to-field
-    //  mapping exists in one place only. custom_description may be NULL (getString gives null).
-    // =====================================================================
-
-
-    // =====================================================================
     //  LOGIC RESPONSIBLE FOR EDITING AN ORDER AND KEEPING THE STOCK CORRECT (TRANSACTION)
     //    1. read the OLD product, quantity and status of the order
     //    2. give the old stock back (regular product, not Cancelled)
@@ -510,6 +503,11 @@ public class OrderDAO {
         }
     }   // updateOrder ends here
 
+    // =====================================================================
+    //  LOGIC: TURN ONE DATABASE ROW INTO AN Order OBJECT
+    //  Used by every method above that returns Order objects, so the column-to-field
+    //  mapping exists in one place only. custom_description may be NULL (getString gives null).
+    // =====================================================================
     private Order mapOrder(ResultSet rs) throws SQLException {
         return new Order(
                 rs.getInt("order_id"),

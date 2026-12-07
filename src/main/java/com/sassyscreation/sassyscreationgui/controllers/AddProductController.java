@@ -110,7 +110,6 @@ public class AddProductController implements Initializable {
         boxProductPhoto.setCursor(Cursor.HAND);
         boxProductPhoto.setOnMouseClicked(e -> choosePhoto());
 
-        // TODO: call setOrdersBadge(<pending order count from DB>)
     }
 
     /** Updates the sidebar badge on "Orders"; hides it when the count is 0. */

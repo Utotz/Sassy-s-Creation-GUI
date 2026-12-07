@@ -125,7 +125,6 @@ public class AddOrderController {
             }
         });
 
-        // TODO: call sidebarController.setOrdersBadge(<pending order count from DB>)
     }
 
 

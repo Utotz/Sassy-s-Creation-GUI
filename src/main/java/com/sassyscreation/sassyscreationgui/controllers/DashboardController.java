@@ -125,8 +125,8 @@ public class DashboardController implements Initializable {
     private LocalDate maxWeekStart;   // the newest week you can navigate to
 
     // =====================================================================
-    //  TEMPORARY sample data (same rows as the Stand Sale and Orders screens).
-    //  Replace the lists + today() with real database queries later.
+    //  Rows used by the charts. They are filled from the database
+    //  (OrderDAO and StandSaleDAO) every time the screen loads.
     // =====================================================================
     private record StandSale(LocalDate date, int total) { }
 
@@ -168,10 +168,7 @@ public class DashboardController implements Initializable {
     //  Data
     // =====================================================================
 
-    /**
-     * TEMPORARY: sample numbers that match the design.
-     * Replace the values below with real database queries for the chosen year.
-     */
+    /** Loads every Dashboard card for the chosen year from the database. */
     private void loadDashboardData(String year) {
 
         loadRevenueData();

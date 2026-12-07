@@ -249,7 +249,7 @@ public class SidebarController implements Initializable {
     private void handleLogout() {
         // custom dialog (LOGOUT.fxml) with blurred background, same style as About
         if (LogoutController.show(ownerWindow())) {
-            // TODO: clear your session / current user here
+            LoginController.currentUsername = null;   // forget who was logged in
             currentStage().setMaximized(false);
             switchScreen(FXML_LOGIN, "Login");
         }
