@@ -30,7 +30,7 @@ import java.util.Optional;
 import java.util.ResourceBundle;
 
 /**
- * Controller for the "Add Product" screen (ADD_PRODUCT.fxml - use your own file name).
+ * Controller for the "Add Product" screen (ADDPRODUCT.fxml).
  */
 public class AddProductController implements Initializable {
 

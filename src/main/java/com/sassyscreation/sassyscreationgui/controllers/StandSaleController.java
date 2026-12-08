@@ -116,7 +116,7 @@ public class StandSaleController implements Initializable {
     //  LOGIC: DATABASE ACCESS FOR THIS SCREEN
     //  This screen never writes SQL. It asks two DAO objects (one per table):
     //    productDAO   -> getAllProducts()   (names, ids, prices, stock)
-    //    standSaleDAO -> getAllSales(), insertSale(...), deleteSale(...).
+    //   standSaleDAO -> getAllSales(), insertSale(...), updateSale(...), deleteSale(...).
     // =====================================================================
     private static final ProductDAO productDAO = new ProductDAO();
     private static final StandSaleDAO standSaleDAO = new StandSaleDAO();

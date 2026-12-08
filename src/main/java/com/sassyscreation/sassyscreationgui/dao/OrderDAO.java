@@ -181,9 +181,9 @@ public class OrderDAO {
     //  LOGIC RESPONSIBLE FOR ADDING AN ORDER (TRANSACTION)
     //  ONE connection, autocommit off, all-or-nothing (same pattern as insertSale):
     //    1. SELECT is_customizable for an active product (no row = error)
-    //    2. regular product: quantity is forced to 1 and stock is deducted by 1,
+    //    2. regular product: the whole quantity is deducted from stock,
     //       unless the order is created as Cancelled; 0 rows updated = out of stock
-    //       customizable product: quantity is kept, stock is NOT touched
+    //       customizable product: stock is NOT touched
     //    3. INSERT INTO orders
     //    4. commit() - or rollback() on any SQLException
     // =====================================================================

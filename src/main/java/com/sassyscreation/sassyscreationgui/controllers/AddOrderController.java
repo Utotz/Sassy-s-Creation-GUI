@@ -64,7 +64,7 @@ public class AddOrderController {
     @FXML private Button btnSaveOrder;
 
     // =====================================================================
-    // Placeholder model - replace with your real Product class / DAO.
+    //   Small screen model: only the product fields this form needs.
     // =====================================================================
     public static class Product {
         private final int id;

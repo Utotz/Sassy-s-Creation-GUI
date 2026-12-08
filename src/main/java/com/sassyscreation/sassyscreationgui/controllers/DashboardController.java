@@ -130,7 +130,7 @@ public class DashboardController implements Initializable {
     // =====================================================================
     private record StandSale(LocalDate date, int total) { }
 
-    /** method is "Pickup" or "Delivery". The ids and customer names are placeholders. */
+    /** One order row for the charts, read from the database; method is "Pickup" or "Meetup". */
     private record OrderSale(String id, String customer, LocalDate date, int price, String status, String method) { }
 
     private final List<StandSale> standSales = new ArrayList<>();

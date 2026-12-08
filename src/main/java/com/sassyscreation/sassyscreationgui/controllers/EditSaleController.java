@@ -40,7 +40,6 @@ public class EditSaleController {
     /** Folder (inside resources) where all the FXML files live. */
     private static final String FXML_PATH = "/com/sassyscreation/sassyscreationgui/";
 
-    // CHANGE THIS if your edit-sale FXML has a different file name
     private static final String FXML_EDIT_SALE = "EDITSALE.fxml";
 
     private static final int QTY_MIN = 1;

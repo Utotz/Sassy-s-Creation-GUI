@@ -153,7 +153,7 @@ public class InventoryController implements Initializable {
 
     /**
      * Called by EditProductController when an edited product is saved.
-     * Replaces the product in the list (matched by id).
+     * Saves the changes to the database, then reloads the list.
      *
      * @return true if the product was found
      */

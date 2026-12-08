@@ -26,7 +26,6 @@ public class ResetPasswordController {
     /** Folder (inside resources) where all the FXML files live. */
     private static final String FXML_PATH = "/com/sassyscreation/sassyscreationgui/";
 
-    // CHANGE THESE if your files have different names
     private static final String FXML_LOGIN = "LOGIN.fxml";
     private static final String FXML_DONE = "PASSWORDCHANGED.fxml";
 
